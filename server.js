@@ -14,7 +14,7 @@ app.use(express.static(path.join(__dirname, 'public')));
 // Paramètres de la salle (modifiables via l'écran Admin)
 let gameConfig = {
   roomCode: '2026',
-  adminPin: '1234',
+  adminPin: '4444',
   distanceGoal: 100
 };
 

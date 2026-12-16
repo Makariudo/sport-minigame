@@ -340,7 +340,7 @@
     }
 
     function openAdminPrompt() {
-      const pin = prompt('Entrez le code PIN Animateur (défaut : 1234) :');
+      const pin = prompt('Entrez le code PIN Animateur :');
       if (pin) socket.emit('admin_auth', { pin });
     }
 
