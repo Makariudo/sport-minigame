@@ -416,6 +416,108 @@
       osc.stop(audioCtx.currentTime + duration);
     }
 
+    // --- SONS DU STADE (synthétisés, aucun fichier à charger) ---
+    let noiseBuffer = null;
+    function getNoise() {
+      if (!noiseBuffer) {
+        const len = audioCtx.sampleRate * 2;
+        noiseBuffer = audioCtx.createBuffer(1, len, audioCtx.sampleRate);
+        const data = noiseBuffer.getChannelData(0);
+        for (let i = 0; i < len; i++) data[i] = Math.random() * 2 - 1;
+      }
+      return noiseBuffer;
+    }
+
+    function envelope(gainNode, t, peak, attack, hold, release) {
+      gainNode.gain.setValueAtTime(0.0001, t);
+      gainNode.gain.exponentialRampToValueAtTime(peak, t + attack);
+      gainNode.gain.setValueAtTime(peak, t + attack + hold);
+      gainNode.gain.exponentialRampToValueAtTime(0.0001, t + attack + hold + release);
+    }
+
+    // Clameur de la foule : souffle filtré + des « wouhou » qui montent
+    function playCrowdRoar(duration = 3, vol = 0.25) {
+      if (audioCtx.state === 'suspended') audioCtx.resume();
+      const t = audioCtx.currentTime;
+
+      const src = audioCtx.createBufferSource();
+      src.buffer = getNoise();
+      src.loop = true;
+      const band = audioCtx.createBiquadFilter();
+      band.type = 'bandpass';
+      band.frequency.value = 900;
+      band.Q.value = 0.6;
+      const g = audioCtx.createGain();
+      envelope(g, t, vol, 0.35, duration * 0.35, duration * 0.55);
+      src.connect(band).connect(g).connect(audioCtx.destination);
+      src.start(t);
+      src.stop(t + duration + 0.1);
+
+      const voices = Math.round(6 + duration * 2);
+      for (let i = 0; i < voices; i++) {
+        const start = t + Math.random() * duration * 0.6;
+        const len = 0.4 + Math.random() * 0.7;
+        const f0 = 260 + Math.random() * 380;
+        const osc = audioCtx.createOscillator();
+        osc.type = i % 2 ? 'sawtooth' : 'triangle';
+        osc.frequency.setValueAtTime(f0, start);
+        osc.frequency.linearRampToValueAtTime(f0 * 1.6, start + len * 0.4);
+        osc.frequency.linearRampToValueAtTime(f0 * 1.15, start + len);
+        const low = audioCtx.createBiquadFilter();
+        low.type = 'lowpass';
+        low.frequency.value = 1400;
+        const vg = audioCtx.createGain();
+        envelope(vg, start, vol * 0.1, 0.05, len * 0.3, len * 0.6);
+        osc.connect(low).connect(vg).connect(audioCtx.destination);
+        osc.start(start);
+        osc.stop(start + len + 0.1);
+      }
+    }
+
+    // Fusée qui monte en sifflant
+    function playWhistle() {
+      if (audioCtx.state !== 'running') return;
+      const t = audioCtx.currentTime;
+      const osc = audioCtx.createOscillator();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(700, t);
+      osc.frequency.exponentialRampToValueAtTime(2200, t + 0.6);
+      const g = audioCtx.createGain();
+      envelope(g, t, 0.025, 0.05, 0.4, 0.2);
+      osc.connect(g).connect(audioCtx.destination);
+      osc.start(t);
+      osc.stop(t + 0.7);
+    }
+
+    // Explosion : boum grave puis crépitement
+    function playBoom() {
+      if (audioCtx.state !== 'running') return;
+      const t = audioCtx.currentTime;
+
+      const boom = audioCtx.createBufferSource();
+      boom.buffer = getNoise();
+      const low = audioCtx.createBiquadFilter();
+      low.type = 'lowpass';
+      low.frequency.value = 500;
+      const bg = audioCtx.createGain();
+      envelope(bg, t, 0.35, 0.01, 0.05, 0.7);
+      boom.connect(low).connect(bg).connect(audioCtx.destination);
+      boom.start(t);
+      boom.stop(t + 0.9);
+
+      const crackle = audioCtx.createBufferSource();
+      crackle.buffer = getNoise();
+      crackle.playbackRate.value = 0.5 + Math.random();
+      const high = audioCtx.createBiquadFilter();
+      high.type = 'highpass';
+      high.frequency.value = 3000;
+      const cg = audioCtx.createGain();
+      envelope(cg, t + 0.15, 0.06, 0.02, 0.2, 0.5);
+      crackle.connect(high).connect(cg).connect(audioCtx.destination);
+      crackle.start(t + 0.15);
+      crackle.stop(t + 1);
+    }
+
     function joinGame() {
       const name = document.getElementById('inputPseudo').value;
       const roomCode = document.getElementById('inputRoom').value;
@@ -580,6 +682,7 @@
         } else {
           countdownText = 'GO!!';
           playFMNote(880, 0.35, 'square', 0.12);
+          playCrowdRoar(2.5, 0.18);
           setTimeout(() => { countdownText = ''; }, 900);
           clearInterval(iv);
         }
@@ -595,6 +698,7 @@
       playFMNote(523, 0.12, 'square');
       setTimeout(() => playFMNote(659, 0.12, 'square'), 120);
       setTimeout(() => playFMNote(784, 0.25, 'square'), 240);
+      playCrowdRoar(2.5, 0.2);
 
       document.getElementById('modalTitle').textContent = rank <= 3 ? `PODIUM #${rank} !` : `ARRIVÉE #${rank}`;
       document.getElementById('modalText').textContent = `TON CHRONO : ${time} SECONDES !`;
@@ -603,6 +707,7 @@
     });
 
     socket.on('race_finished', ({ leaderboard }) => {
+      playCrowdRoar(5, 0.3);
       const top5 = leaderboard.slice(0, 5);
       const html = top5.map((p, i) => {
         const medal = i === 0 ? '🥇' : i === 1 ? '🥈' : i === 2 ? '🥉' : `#${i + 1}`;
@@ -836,6 +941,73 @@
       }
     }
 
+    // --- FEUX D'ARTIFICE À L'ARRIVÉE ---
+    let fireworks = [];
+    let fireworkCooldown = 0;
+
+    function updateFireworks(W, skyH) {
+      if (gameState.status === 'FINISHED') {
+        if (--fireworkCooldown <= 0) {
+          fireworkCooldown = 15 + Math.random() * 30;
+          fireworks.push({
+            rocket: true,
+            x: W * (0.08 + Math.random() * 0.84),
+            y: skyH,
+            vy: -(3 + Math.random() * 2.5),
+            targetY: skyH * (0.12 + Math.random() * 0.4),
+            color: CROWD_SHIRTS[Math.floor(Math.random() * CROWD_SHIRTS.length)]
+          });
+          playWhistle();
+        }
+      } else if (gameState.status === 'LOBBY' || gameState.status === 'COUNTDOWN') {
+        fireworks = [];
+        return;
+      }
+
+      const next = [];
+      fireworks.forEach(f => {
+        if (f.rocket) {
+          f.y += f.vy;
+          ctx.fillStyle = '#ffffcc';
+          ctx.fillRect(Math.round(f.x), Math.round(f.y), 2, 4);
+          ctx.fillStyle = 'rgba(255,200,80,0.5)';
+          ctx.fillRect(Math.round(f.x), Math.round(f.y) + 4, 2, 6);
+          if (f.y <= f.targetY) {
+            // Explosion : une gerbe de 50 étincelles, avec une seconde couleur
+            const second = CROWD_SHIRTS[Math.floor(Math.random() * CROWD_SHIRTS.length)];
+            for (let i = 0; i < 50; i++) {
+              const angle = (i / 50) * Math.PI * 2;
+              const speed = 1.2 + Math.random() * 2.2;
+              next.push({
+                x: f.x, y: f.y,
+                vx: Math.cos(angle) * speed,
+                vy: Math.sin(angle) * speed,
+                life: 55 + Math.random() * 25,
+                color: i % 3 === 0 ? second : f.color
+              });
+            }
+            playBoom();
+          } else {
+            next.push(f);
+          }
+        } else {
+          f.x += f.vx;
+          f.y += f.vy;
+          f.vy += 0.045;
+          f.vx *= 0.98;
+          f.life--;
+          if (f.life > 0) {
+            ctx.globalAlpha = Math.min(1, f.life / 40);
+            ctx.fillStyle = (f.life % 6 < 2) ? '#ffffff' : f.color;
+            ctx.fillRect(Math.round(f.x), Math.round(f.y), 3, 3);
+            ctx.globalAlpha = 1;
+            next.push(f);
+          }
+        }
+      });
+      fireworks = next;
+    }
+
     let animTick = 0;
     function renderLoop() {
       animTick++;
@@ -934,6 +1106,8 @@
         const ry = trackTop + 40 + slot * (trackH - 56);
         drawRunner16Bit(ctx, rx, ry, p, animTick, p.id === myId);
       });
+
+      updateFireworks(W, skyH);
 
       if (countdownText) {
         ctx.font = '48px "Press Start 2P"';
