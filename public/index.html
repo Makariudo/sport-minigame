@@ -286,6 +286,19 @@
       color: var(--md-gold);
     }
 
+    .btn-link {
+      display: block;
+      text-align: center;
+      text-decoration: none;
+      font-size: 12px;
+      line-height: 1.5;
+    }
+
+    .podium-me {
+      color: var(--md-gold);
+      background: rgba(255, 204, 0, 0.12);
+    }
+
     .podium-list {
       text-align: left;
       background: #060911;
@@ -389,6 +402,7 @@
       <h2 id="modalTitle" style="color:var(--md-gold); font-size:16px; margin:0;">ARRIVÉE !</h2>
       <p id="modalText" style="font-size:11px; line-height:1.6; margin:0;"></p>
       <div id="podiumBox" class="podium-list" style="display:none;"></div>
+      <a id="ahaslidesBtn" class="btn-16 btn-gold btn-link" style="display:none;" href="#">RETOUR SUR AHASLIDES ▶</a>
       <button class="btn-16 btn-blue" style="font-size:11px;" onclick="closeModal()">VOIR LE STADE</button>
     </div>
   </div>
@@ -703,23 +717,49 @@
       document.getElementById('modalTitle').textContent = rank <= 3 ? `PODIUM #${rank} !` : `ARRIVÉE #${rank}`;
       document.getElementById('modalText').textContent = `TON CHRONO : ${time} SECONDES !`;
       document.getElementById('podiumBox').style.display = 'none';
+      document.getElementById('ahaslidesBtn').style.display = 'none';
       document.getElementById('resultModal').classList.add('show');
     });
 
-    socket.on('race_finished', ({ leaderboard }) => {
+    // Les pseudos viennent des joueurs : on les échappe avant de les injecter dans le HTML
+    function escapeHtml(text) {
+      return String(text).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    }
+
+    function podiumLine(p, i) {
+      const medal = i === 0 ? '🥇' : i === 1 ? '🥈' : i === 2 ? '🥉' : `#${i + 1}`;
+      const t = p.finishedAt ? `${(p.finishedAt / 1000).toFixed(2)}s` : 'DNF';
+      const me = p.id === myId;
+      return `<div class="${me ? 'podium-me' : ''}">${medal} <strong>${escapeHtml(p.name)}</strong>${me ? ' (TOI)' : ''} — <span style="color:var(--md-gold)">${t}</span></div>`;
+    }
+
+    socket.on('race_finished', ({ leaderboard, ahaslidesUrl }) => {
       playCrowdRoar(5, 0.3);
-      const top5 = leaderboard.slice(0, 5);
-      const html = top5.map((p, i) => {
-        const medal = i === 0 ? '🥇' : i === 1 ? '🥈' : i === 2 ? '🥉' : `#${i + 1}`;
-        const t = p.finishedAt ? `${(p.finishedAt / 1000).toFixed(2)}s` : 'DNF';
-        return `<div>${medal} <strong>${p.name}</strong> — <span style="color:var(--md-gold)">${t}</span></div>`;
-      }).join('');
+      const topCount = isAdmin ? 10 : 5;
+      let html = leaderboard.slice(0, topCount).map(podiumLine).join('');
+
+      // Un joueur hors du top voit quand même sa place sous le podium
+      const myIndex = leaderboard.findIndex(p => p.id === myId);
+      if (!isAdmin && myIndex >= topCount) {
+        html += `<div style="opacity:0.6;">…</div>` + podiumLine(leaderboard[myIndex], myIndex);
+      }
 
       document.getElementById('modalTitle').textContent = 'CLASSEMENT FINAL 16-BIT';
-      document.getElementById('modalText').textContent = 'ATTRIBUEZ LES POINTS SUR AHASLIDES :';
+      document.getElementById('modalText').textContent = isAdmin
+        ? 'ATTRIBUEZ LES POINTS SUR AHASLIDES :'
+        : (myIndex >= 0 ? `TU FINIS #${myIndex + 1} SUR ${leaderboard.length} !` : 'COURSE TERMINÉE !');
       const box = document.getElementById('podiumBox');
       box.innerHTML = html;
       box.style.display = 'block';
+
+      // Bouton de retour vers la présentation AhaSlides, pour les joueurs seulement
+      const ahaBtn = document.getElementById('ahaslidesBtn');
+      if (!isAdmin && ahaslidesUrl) {
+        ahaBtn.href = ahaslidesUrl;
+        ahaBtn.style.display = 'block';
+      } else {
+        ahaBtn.style.display = 'none';
+      }
       document.getElementById('resultModal').classList.add('show');
     });
 

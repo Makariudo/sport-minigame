@@ -15,7 +15,10 @@ app.use(express.static(path.join(__dirname, 'public')));
 let gameConfig = {
   roomCode: '2026',
   adminPin: '4444',
-  distanceGoal: 100
+  distanceGoal: 100,
+  // Lien de la présentation AhaSlides vers laquelle renvoyer les joueurs en fin de course
+  // (ex. https://ahaslides.com/ABCD). Variable d'environnement AHASLIDES_URL sur Render.
+  ahaslidesUrl: /^https:\/\//.test(process.env.AHASLIDES_URL || '') ? process.env.AHASLIDES_URL : ''
 };
 
 let raceState = {
@@ -214,7 +217,7 @@ setInterval(() => {
 
     if (allFinished) {
       raceState.status = 'FINISHED';
-      io.emit('race_finished', { leaderboard: getSortedPlayers() });
+      io.emit('race_finished', { leaderboard: getSortedPlayers(), ahaslidesUrl: gameConfig.ahaslidesUrl });
     }
   }
 
