@@ -1,0 +1,641 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>MEGA SPRINT 100M // 16-BIT LIVE</title>
+  <script src="/socket.io/socket.io.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --md-blue: #0044cc;
+      --md-dark: #090d16;
+      --md-gold: #ffcc00;
+      --md-red: #e60012;
+      --md-cyan: #00e5ff;
+      --md-panel: #131b2e;
+    }
+
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+      touch-action: manipulation;
+    }
+
+    body {
+      margin: 0;
+      padding: 0;
+      background: var(--md-dark);
+      color: #fff;
+      font-family: 'Press Start 2P', monospace;
+      overflow: hidden;
+      height: 100dvh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    body::after {
+      content: "";
+      position: fixed;
+      inset: 0;
+      background: linear-gradient(rgba(18, 16, 16, 0) 50%, rgba(0, 0, 0, 0.22) 50%);
+      background-size: 100% 4px;
+      pointer-events: none;
+      z-index: 999;
+    }
+
+    .screen {
+      display: none;
+      flex-direction: column;
+      height: 100%;
+      width: 100%;
+    }
+    .screen.active { display: flex; }
+
+    .title-banner {
+      background: linear-gradient(180deg, #001a66 0%, #0055ff 55%, #00aaff 100%);
+      border-bottom: 4px solid #fff;
+      box-shadow: 0 6px 0 #000;
+      padding: 18px 12px;
+      text-align: center;
+    }
+
+    .sega-badge {
+      display: inline-block;
+      background: #000;
+      color: var(--md-cyan);
+      border: 2px solid var(--md-cyan);
+      padding: 4px 10px;
+      font-size: 9px;
+      margin-bottom: 10px;
+      letter-spacing: 1px;
+    }
+
+    h1 {
+      margin: 0;
+      font-size: clamp(18px, 5vw, 32px);
+      color: var(--md-gold);
+      text-shadow: 3px 3px 0 #b30000, -2px -2px 0 #000, 4px 4px 0 #000;
+      line-height: 1.3;
+    }
+
+    .login-box {
+      margin: auto;
+      width: 92%;
+      max-width: 460px;
+      background: var(--md-panel);
+      border: 4px solid #fff;
+      box-shadow: 8px 8px 0 #000, inset 0 0 0 4px #283a66;
+      padding: 22px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    label {
+      font-size: 10px;
+      color: var(--md-cyan);
+      display: block;
+      margin-bottom: 6px;
+    }
+
+    input {
+      width: 100%;
+      background: #060911;
+      border: 3px solid #4d79ff;
+      color: #fff;
+      font-family: 'Press Start 2P', monospace;
+      font-size: 14px;
+      padding: 12px;
+      outline: none;
+    }
+    input:focus { border-color: var(--md-gold); }
+
+    .btn-16 {
+      background: linear-gradient(180deg, #ff3333 0%, #cc0000 100%);
+      border: 3px solid #fff;
+      box-shadow: 0 5px 0 #660000, 0 8px 0 #000;
+      color: #fff;
+      font-family: 'Press Start 2P', monospace;
+      font-size: 13px;
+      padding: 15px;
+      cursor: pointer;
+      text-shadow: 2px 2px 0 #000;
+      transition: transform 0.05s;
+    }
+    .btn-16:active {
+      transform: translateY(4px);
+      box-shadow: 0 1px 0 #660000, 0 3px 0 #000;
+    }
+
+    .btn-blue {
+      background: linear-gradient(180deg, #0077ff 0%, #0044bb 100%);
+      box-shadow: 0 5px 0 #002266, 0 8px 0 #000;
+    }
+
+    .btn-gold {
+      background: linear-gradient(180deg, #ffdd33 0%, #e69900 100%);
+      color: #000;
+      text-shadow: none;
+      box-shadow: 0 5px 0 #805500, 0 8px 0 #000;
+    }
+
+    .error-msg {
+      color: #ff4d4d;
+      font-size: 10px;
+      text-align: center;
+      min-height: 14px;
+    }
+
+    .hud-bar {
+      background: #000;
+      border-bottom: 3px solid var(--md-gold);
+      padding: 10px 14px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 11px;
+      z-index: 10;
+    }
+
+    .hud-stat span { color: var(--md-gold); }
+
+    #gameCanvas {
+      width: 100%;
+      flex: 1;
+      display: block;
+      image-rendering: pixelated;
+    }
+
+    .pad-area {
+      background: #111827;
+      border-top: 4px solid #fff;
+      padding: 12px;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+      height: 165px;
+    }
+
+    .foot-btn {
+      border: 4px solid #fff;
+      border-radius: 8px;
+      font-family: 'Press Start 2P', monospace;
+      font-size: 15px;
+      color: #fff;
+      text-shadow: 2px 2px 0 #000;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      cursor: pointer;
+    }
+
+    #btnLeft {
+      background: linear-gradient(180deg, #0066ff 0%, #003399 100%);
+      box-shadow: 0 6px 0 #001a4d;
+    }
+    #btnRight {
+      background: linear-gradient(180deg, #ff2244 0%, #aa0011 100%);
+      box-shadow: 0 6px 0 #550008;
+    }
+    .foot-btn.expected {
+      border-color: var(--md-gold);
+      box-shadow: 0 0 18px var(--md-gold), 0 6px 0 #000 !important;
+    }
+    .foot-btn:active { transform: translateY(4px); }
+
+    .admin-controls {
+      background: #0a0f1d;
+      border-top: 4px solid var(--md-cyan);
+      padding: 12px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .modal-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.85);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 500;
+      padding: 16px;
+    }
+    .modal-overlay.show { display: flex; }
+
+    .podium-list {
+      text-align: left;
+      background: #060911;
+      border: 3px solid var(--md-cyan);
+      padding: 12px;
+      font-size: 10px;
+      line-height: 1.9;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- 1. ÉCRAN ACCUEIL / AUTHENTIFICATION -->
+  <div id="loginScreen" class="screen active">
+    <div class="title-banner">
+      <div class="sega-badge">16-BIT BLAST PROCESSING // LIVE</div>
+      <h1>MEGA SPRINT 100M</h1>
+    </div>
+
+    <div class="login-box">
+      <div>
+        <label>PSEUDO AHASLIDES</label>
+        <input type="text" id="inputPseudo" placeholder="EX: ALEX_90" maxlength="16" autocomplete="off" />
+      </div>
+      <div>
+        <label>CODE SALLE LIVE</label>
+        <input type="text" id="inputRoom" placeholder="EX: 2026" maxlength="8" autocomplete="off" />
+      </div>
+      <div id="loginError" class="error-msg"></div>
+      <button class="btn-16" onclick="joinGame()">INSERT COIN / JOUER</button>
+      <button class="btn-16 btn-blue" style="font-size:10px; padding:10px;" onclick="openAdminPrompt()">ÉCRAN GÉANT / ADMIN</button>
+    </div>
+  </div>
+
+  <!-- 2. ÉCRAN DE COURSE (JOUEUR + ÉCRAN GÉANT) -->
+  <div id="raceScreen" class="screen">
+    <div class="hud-bar">
+      <div class="hud-stat">JOUEURS: <span id="hudCount">0</span>/50</div>
+      <div class="hud-stat">TEMPS: <span id="hudTime">0.00</span>s</div>
+      <div class="hud-stat" id="hudRankBox">POS: <span id="hudRank">-</span></div>
+    </div>
+
+    <canvas id="gameCanvas"></canvas>
+
+    <!-- Contrôles Mobile -->
+    <div id="mobilePad" class="pad-area">
+      <button id="btnLeft" class="foot-btn expected" ontouchstart="handleTap('L', event)" onmousedown="handleTap('L', event)">
+        <span>◀ GAUCHE</span>
+        <span style="font-size:9px; opacity:0.8;">TAP !</span>
+      </button>
+      <button id="btnRight" class="foot-btn" ontouchstart="handleTap('R', event)" onmousedown="handleTap('R', event)">
+        <span>DROITE ▶</span>
+        <span style="font-size:9px; opacity:0.8;">TAP !</span>
+      </button>
+    </div>
+
+    <!-- Barre Animateur -->
+    <div id="adminBar" class="admin-controls" style="display:none;">
+      <div style="font-size:10px; line-height:1.6;">
+        CODE SALLE: <span id="adminRoomDisplay" style="color:var(--md-gold)">2026</span>
+      </div>
+      <div style="display:flex; gap:8px; flex-wrap:wrap;">
+        <button class="btn-16 btn-blue" style="font-size:10px; padding:10px;" onclick="addBots()">+10 BOTS</button>
+        <button class="btn-16 btn-gold" style="font-size:10px; padding:10px;" onclick="startRace()">DÉPART 3-2-1</button>
+        <button class="btn-16" style="font-size:10px; padding:10px;" onclick="resetRace()">RESET</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODALE PODIUM / ARRIVÉE -->
+  <div id="resultModal" class="modal-overlay">
+    <div class="login-box" style="text-align:center;">
+      <h2 id="modalTitle" style="color:var(--md-gold); font-size:16px; margin:0;">ARRIVÉE !</h2>
+      <p id="modalText" style="font-size:11px; line-height:1.6; margin:0;"></p>
+      <div id="podiumBox" class="podium-list" style="display:none;"></div>
+      <button class="btn-16 btn-blue" style="font-size:11px;" onclick="closeModal()">VOIR LE STADE</button>
+    </div>
+  </div>
+
+  <script>
+    const socket = io();
+    let myId = null;
+    let isAdmin = false;
+    let expectedFoot = 'L';
+    let gameState = { status: 'LOBBY', elapsed: '0.00', players: [] };
+    let countdownText = '';
+
+    const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    function playFMNote(freq, duration = 0.08, type = 'sawtooth', vol = 0.08) {
+      if (audioCtx.state === 'suspended') audioCtx.resume();
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+      gain.gain.setValueAtTime(vol, audioCtx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start();
+      osc.stop(audioCtx.currentTime + duration);
+    }
+
+    function joinGame() {
+      const name = document.getElementById('inputPseudo').value;
+      const roomCode = document.getElementById('inputRoom').value;
+      playFMNote(523.25, 0.1, 'square');
+      socket.emit('join_player', { name, roomCode });
+    }
+
+    function openAdminPrompt() {
+      const pin = prompt('Entrez le code PIN Animateur (défaut : 1234) :');
+      if (pin) socket.emit('admin_auth', { pin });
+    }
+
+    function addBots() { socket.emit('admin_add_bots', { count: 10 }); }
+    function startRace() { socket.emit('admin_start_race'); }
+    function resetRace() { socket.emit('admin_reset_race'); }
+    function closeModal() { document.getElementById('resultModal').classList.remove('show'); }
+
+    function handleTap(foot, e) {
+      if (e) e.preventDefault();
+      if (isAdmin || gameState.status !== 'RACING') return;
+
+      if (foot === expectedFoot) {
+        expectedFoot = foot === 'L' ? 'R' : 'L';
+        document.getElementById('btnLeft').classList.toggle('expected', expectedFoot === 'L');
+        document.getElementById('btnRight').classList.toggle('expected', expectedFoot === 'R');
+        playFMNote(foot === 'L' ? 220 : 277, 0.05, 'triangle', 0.07);
+        socket.emit('player_step');
+      } else {
+        playFMNote(110, 0.09, 'sawtooth', 0.06);
+      }
+    }
+
+    window.addEventListener('keydown', (e) => {
+      if (e.key === 'ArrowLeft' || e.key.toLowerCase() === 'a' || e.key.toLowerCase() === 'q') handleTap('L');
+      if (e.key === 'ArrowRight' || e.key.toLowerCase() === 'd') handleTap('R');
+    });
+
+    socket.on('join_error', (msg) => {
+      document.getElementById('loginError').textContent = msg;
+      playFMNote(130, 0.2, 'sawtooth');
+    });
+
+    socket.on('join_success', ({ player }) => {
+      myId = player.id;
+      document.getElementById('loginScreen').classList.remove('active');
+      document.getElementById('raceScreen').classList.add('active');
+      resizeCanvas();
+    });
+
+    socket.on('admin_authenticated', (cfg) => {
+      isAdmin = true;
+      document.getElementById('loginScreen').classList.remove('active');
+      document.getElementById('raceScreen').classList.add('active');
+      document.getElementById('mobilePad').style.display = 'none';
+      document.getElementById('hudRankBox').style.display = 'none';
+      document.getElementById('adminBar').style.display = 'flex';
+      document.getElementById('adminRoomDisplay').textContent = cfg.roomCode;
+      resizeCanvas();
+    });
+
+    socket.on('race_countdown', () => {
+      document.getElementById('resultModal').classList.remove('show');
+      let count = 3;
+      countdownText = '3';
+      playFMNote(440, 0.15, 'square');
+      const iv = setInterval(() => {
+        count--;
+        if (count > 0) {
+          countdownText = String(count);
+          playFMNote(440, 0.15, 'square');
+        } else {
+          countdownText = 'GO!!';
+          playFMNote(880, 0.35, 'square', 0.12);
+          setTimeout(() => { countdownText = ''; }, 900);
+          clearInterval(iv);
+        }
+      }, 1000);
+    });
+
+    socket.on('race_reset', () => {
+      countdownText = '';
+      document.getElementById('resultModal').classList.remove('show');
+    });
+
+    socket.on('player_finished', ({ rank, time }) => {
+      playFMNote(523, 0.12, 'square');
+      setTimeout(() => playFMNote(659, 0.12, 'square'), 120);
+      setTimeout(() => playFMNote(784, 0.25, 'square'), 240);
+
+      document.getElementById('modalTitle').textContent = rank <= 3 ? `PODIUM #${rank} !` : `ARRIVÉE #${rank}`;
+      document.getElementById('modalText').textContent = `TON CHRONO : ${time} SECONDES !`;
+      document.getElementById('podiumBox').style.display = 'none';
+      document.getElementById('resultModal').classList.add('show');
+    });
+
+    socket.on('race_finished', ({ leaderboard }) => {
+      const top5 = leaderboard.slice(0, 5);
+      const html = top5.map((p, i) => {
+        const medal = i === 0 ? '🥇' : i === 1 ? '🥈' : i === 2 ? '🥉' : `#${i + 1}`;
+        const t = p.finishedAt ? `${(p.finishedAt / 1000).toFixed(2)}s` : 'DNF';
+        return `<div>${medal} <strong>${p.name}</strong> — <span style="color:var(--md-gold)">${t}</span></div>`;
+      }).join('');
+
+      document.getElementById('modalTitle').textContent = 'CLASSEMENT FINAL 16-BIT';
+      document.getElementById('modalText').textContent = 'ATTRIBUEZ LES POINTS SUR AHASLIDES :';
+      const box = document.getElementById('podiumBox');
+      box.innerHTML = html;
+      box.style.display = 'block';
+      document.getElementById('resultModal').classList.add('show');
+    });
+
+    socket.on('tick', (data) => {
+      gameState = data;
+      document.getElementById('hudCount').textContent = data.players.length;
+      document.getElementById('hudTime').textContent = data.elapsed;
+
+      if (myId) {
+        const idx = data.players.findIndex(p => p.id === myId);
+        document.getElementById('hudRank').textContent = idx >= 0 ? `#${idx + 1}` : '-';
+      }
+    });
+
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+
+    function resizeCanvas() {
+      canvas.width = canvas.clientWidth;
+      canvas.height = canvas.clientHeight;
+    }
+    window.addEventListener('resize', resizeCanvas);
+
+    function drawRunner16Bit(x, y, player, frame, isMe) {
+      const p = player.palette || { skin: '#ffcc99', jersey: '#0055ff', shorts: '#fff', band: '#ff0000' };
+      const stride = player.speed > 0.5 ? Math.sin(frame * 0.45) : 0;
+      const bounce = Math.abs(stride) * 3;
+
+      ctx.save();
+      ctx.translate(Math.round(x), Math.round(y - bounce));
+
+      ctx.fillStyle = 'rgba(0,0,0,0.45)';
+      ctx.fillRect(-10, 12 + bounce, 20, 4);
+
+      if (player.speed > 7) {
+        ctx.fillStyle = isMe ? 'rgba(255, 215, 0, 0.35)' : 'rgba(0, 229, 255, 0.25)';
+        ctx.fillRect(-26, -12, 18, 22);
+        ctx.fillRect(-36, -6, 12, 12);
+      }
+
+      ctx.fillStyle = p.skin;
+      ctx.fillRect(-5 + stride * 6, 4, 4, 9);
+      ctx.fillRect(1 - stride * 6, 4, 4, 9);
+      ctx.fillStyle = '#e60012';
+      ctx.fillRect(-6 + stride * 6, 10, 6, 4);
+      ctx.fillRect(0 - stride * 6, 10, 6, 4);
+
+      ctx.fillStyle = p.shorts;
+      ctx.fillRect(-6, 0, 12, 5);
+
+      ctx.fillStyle = p.jersey;
+      ctx.fillRect(-6, -9, 12, 9);
+
+      ctx.fillStyle = p.skin;
+      ctx.fillRect(-8 - stride * 5, -7, 4, 7);
+      ctx.fillRect(4 + stride * 5, -7, 4, 7);
+
+      ctx.fillStyle = p.skin;
+      ctx.fillRect(-5, -18, 10, 9);
+      ctx.fillStyle = '#1a1100';
+      ctx.fillRect(-6, -20, 11, 4);
+      ctx.fillStyle = p.band;
+      ctx.fillRect(-6, -17, 11, 3);
+      ctx.fillRect(-12 - Math.abs(stride)*3, -17, 6, 2);
+
+      ctx.font = isMe ? 'bold 9px "Press Start 2P"' : '7px "Press Start 2P"';
+      ctx.textAlign = 'center';
+      ctx.fillStyle = '#000';
+      ctx.fillText(player.name, 1, -25);
+      ctx.fillStyle = isMe ? '#ffcc00' : '#ffffff';
+      ctx.fillText(player.name, 0, -26);
+
+      ctx.restore();
+    }
+
+    let animTick = 0;
+    function renderLoop() {
+      animTick++;
+      const W = canvas.width;
+      const H = canvas.height;
+      if (W === 0 || H === 0) return requestAnimationFrame(renderLoop);
+
+      let focusDist = 0;
+      const me = gameState.players.find(p => p.id === myId);
+      if (me) {
+        focusDist = me.distance;
+      } else if (gameState.players.length > 0) {
+        focusDist = gameState.players[0].distance;
+      }
+
+      const pixelsPerMeter = Math.max(14, W / 28);
+      const cameraX = focusDist * pixelsPerMeter;
+
+      const skyH = Math.floor(H * 0.34);
+      const skyGrad = ctx.createLinearGradient(0, 0, 0, skyH);
+      skyGrad.addColorStop(0, '#001866');
+      skyGrad.addColorStop(0.55, '#0066dd');
+      skyGrad.addColorStop(1, '#44ccff');
+      ctx.fillStyle = skyGrad;
+      ctx.fillRect(0, 0, W, skyH);
+
+      ctx.fillStyle = 'rgba(255,255,255,0.12)';
+      for (let y = 10; y < skyH; y += 16) {
+        for (let x = (y % 32 === 0 ? 0 : 4); x < W; x += 8) {
+          ctx.fillRect(x, y, 4, 2);
+        }
+      }
+
+      ctx.fillStyle = '#1d3b7a';
+      const mtnOffset = -(cameraX * 0.15) % 240;
+      for (let mx = mtnOffset - 240; mx < W + 240; mx += 240) {
+        ctx.beginPath();
+        ctx.moveTo(mx, skyH);
+        ctx.lineTo(mx + 120, skyH - 55);
+        ctx.lineTo(mx + 240, skyH);
+        ctx.fill();
+      }
+
+      const standTop = skyH - 28;
+      ctx.fillStyle = '#222b45';
+      ctx.fillRect(0, standTop, W, 28);
+      const crowdOffset = -(cameraX * 0.5) % 16;
+      const crowdColors = ['#ff3344', '#ffcc00', '#00e5ff', '#ffffff', '#ff8800'];
+      for (let cx = crowdOffset - 16; cx < W + 16; cx += 8) {
+        const bounceCrowd = gameState.status === 'RACING' ? ((animTick + cx) % 10 < 5 ? -2 : 0) : 0;
+        ctx.fillStyle = crowdColors[Math.abs(Math.floor(cx / 8)) % crowdColors.length];
+        ctx.fillRect(cx, standTop + 6 + bounceCrowd, 5, 6);
+      }
+
+      ctx.fillStyle = '#0033aa';
+      ctx.fillRect(0, skyH - 10, W, 10);
+      ctx.fillStyle = '#ffcc00';
+      ctx.font = '7px "Press Start 2P"';
+      const bannerOffset = -(cameraX * 0.8) % 260;
+      for (let bx = bannerOffset - 260; bx < W + 260; bx += 260) {
+        ctx.fillText('SEGA 16-BIT // AHASLIDES LIVE', bx + 10, skyH - 2);
+      }
+
+      const trackTop = skyH;
+      const trackH = H - trackTop;
+      ctx.fillStyle = '#b8292f';
+      ctx.fillRect(0, trackTop, W, trackH);
+
+      const laneCount = Math.min(Math.max(gameState.players.length, 6), 12);
+      const laneH = trackH / laneCount;
+      ctx.strokeStyle = 'rgba(255,255,255,0.45)';
+      ctx.lineWidth = 2;
+      for (let l = 1; l < laneCount; l++) {
+        const ly = trackTop + l * laneH;
+        ctx.beginPath();
+        ctx.moveTo(0, ly);
+        ctx.lineTo(W, ly);
+        ctx.stroke();
+      }
+
+      const startScreenX = W * 0.25 - cameraX;
+      for (let m = 0; m <= 100; m += 10) {
+        const mx = startScreenX + m * pixelsPerMeter;
+        if (mx < -40 || mx > W + 40) continue;
+
+        ctx.fillStyle = m === 100 ? '#ffffff' : 'rgba(255,255,255,0.5)';
+        ctx.fillRect(mx, trackTop, m === 100 ? 8 : 2, trackH);
+
+        if (m === 100) {
+          for (let cy = trackTop; cy < H; cy += 10) {
+            ctx.fillStyle = (Math.floor(cy / 10) % 2 === 0) ? '#000' : '#fff';
+            ctx.fillRect(mx, cy, 8, 10);
+          }
+        }
+
+        ctx.fillStyle = '#ffcc00';
+        ctx.font = '8px "Press Start 2P"';
+        ctx.fillText(`${m}M`, mx + 6, trackTop + 14);
+      }
+
+      const totalPlayers = gameState.players.length;
+      gameState.players.forEach((p, index) => {
+        const rx = startScreenX + p.distance * pixelsPerMeter;
+        const slot = totalPlayers <= 1 ? 0.5 : index / (totalPlayers - 1);
+        const ry = trackTop + 26 + slot * (trackH - 42);
+        drawRunner16Bit(rx, ry, p, animTick, p.id === myId);
+      });
+
+      if (countdownText) {
+        ctx.font = '48px "Press Start 2P"';
+        ctx.textAlign = 'center';
+        ctx.fillStyle = '#000';
+        ctx.fillText(countdownText, W / 2 + 4, H / 2 + 4);
+        ctx.fillStyle = '#ffcc00';
+        ctx.fillText(countdownText, W / 2, H / 2);
+      }
+
+      requestAnimationFrame(renderLoop);
+    }
+
+    requestAnimationFrame(renderLoop);
+  </script>
+</body>
+</html>
