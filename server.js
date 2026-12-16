@@ -33,6 +33,14 @@ const SPRITE_PALETTES = [
   { skin: '#ffdfbf', jersey: '#00bcd4', shorts: '#1a1a1a', band: '#ff0055' }
 ];
 
+const ACCESSORIES = ['band', 'cap', 'shades', 'crown', 'none'];
+const HEX_COLOR = /^#[0-9a-f]{6}$/i;
+
+// Chaque joueur reçoit sa propre copie : la personnaliser ne touche pas les autres
+function pickPalette() {
+  return { ...SPRITE_PALETTES[Object.keys(raceState.players).length % SPRITE_PALETTES.length] };
+}
+
 function getSortedPlayers() {
   return Object.values(raceState.players).sort((a, b) => {
     if (a.finishedAt && b.finishedAt) return a.finishedAt - b.finishedAt;
@@ -58,11 +66,11 @@ io.on('connection', (socket) => {
       return socket.emit('join_error', 'CODE DE SALLE INCORRECT !');
     }
 
-    const palette = SPRITE_PALETTES[Object.keys(raceState.players).length % SPRITE_PALETTES.length];
     raceState.players[socket.id] = {
       id: socket.id,
       name: cleanName,
-      palette,
+      palette: pickPalette(),
+      accessory: 'band',
       distance: 0,
       speed: 0,
       finishedAt: null,
@@ -74,6 +82,18 @@ io.on('connection', (socket) => {
       player: raceState.players[socket.id],
       status: raceState.status
     });
+  });
+
+  // Vestiaire : maillot, short, accessoire et sa couleur
+  socket.on('player_customize', (look) => {
+    const player = raceState.players[socket.id];
+    if (!player || !look || typeof look !== 'object') return;
+    ['jersey', 'shorts', 'band'].forEach(key => {
+      if (typeof look[key] === 'string' && HEX_COLOR.test(look[key])) {
+        player.palette[key] = look[key];
+      }
+    });
+    if (ACCESSORIES.includes(look.accessory)) player.accessory = look.accessory;
   });
 
   // Pas alterné Gauche / Droite
@@ -120,7 +140,8 @@ io.on('connection', (socket) => {
       raceState.players[id] = {
         id,
         name: baseName,
-        palette: SPRITE_PALETTES[Object.keys(raceState.players).length % SPRITE_PALETTES.length],
+        palette: pickPalette(),
+        accessory: ACCESSORIES[Math.floor(Math.random() * 4)],
         distance: 0,
         speed: 0,
         finishedAt: null,

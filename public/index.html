@@ -230,6 +230,62 @@
     }
     .modal-overlay.show { display: flex; }
 
+    .custom-box {
+      max-height: calc(100dvh - 90px);
+      overflow-y: auto;
+      gap: 12px;
+      padding: 16px;
+    }
+
+    #previewCanvas {
+      display: block;
+      margin: 0 auto;
+      width: 240px;
+      height: 150px;
+      border: 3px solid #fff;
+      box-shadow: 4px 4px 0 #000;
+      image-rendering: pixelated;
+    }
+
+    .swatches {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .swatch {
+      width: 30px;
+      height: 30px;
+      border: 3px solid #fff;
+      box-shadow: 3px 3px 0 #000;
+      cursor: pointer;
+      padding: 0;
+    }
+    .swatch.selected {
+      outline: 3px solid var(--md-gold);
+      outline-offset: 2px;
+    }
+
+    .acc-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+    }
+
+    .acc-btn {
+      font-family: 'Press Start 2P', monospace;
+      font-size: 8px;
+      padding: 10px 4px;
+      background: #060911;
+      border: 3px solid #4d79ff;
+      color: #fff;
+      cursor: pointer;
+    }
+    .acc-btn.selected {
+      border-color: var(--md-gold);
+      color: var(--md-gold);
+    }
+
     .podium-list {
       text-align: left;
       background: #060911;
@@ -261,6 +317,34 @@
       <div id="loginError" class="error-msg"></div>
       <button class="btn-16" onclick="joinGame()">INSERT COIN / JOUER</button>
       <button class="btn-16 btn-blue" style="font-size:10px; padding:10px;" onclick="openAdminPrompt()">ÉCRAN GÉANT / ADMIN</button>
+    </div>
+  </div>
+
+  <!-- 1 bis. VESTIAIRE : PERSONNALISATION DU COUREUR -->
+  <div id="customizeScreen" class="screen">
+    <div class="title-banner" style="padding:12px;">
+      <h1 style="font-size:16px;">VESTIAIRE</h1>
+    </div>
+
+    <div class="login-box custom-box">
+      <canvas id="previewCanvas" width="240" height="150"></canvas>
+      <div>
+        <label>MAILLOT</label>
+        <div class="swatches" id="swJersey"></div>
+      </div>
+      <div>
+        <label>SHORT</label>
+        <div class="swatches" id="swShorts"></div>
+      </div>
+      <div>
+        <label>ACCESSOIRE</label>
+        <div class="acc-grid" id="accGrid"></div>
+      </div>
+      <div id="bandColorBlock">
+        <label>COULEUR ACCESSOIRE</label>
+        <div class="swatches" id="swBand"></div>
+      </div>
+      <button class="btn-16 btn-gold" onclick="goToStadium()">AU STADE !</button>
     </div>
   </div>
 
@@ -374,11 +458,100 @@
       playFMNote(130, 0.2, 'sawtooth');
     });
 
-    socket.on('join_success', ({ player }) => {
-      myId = player.id;
-      document.getElementById('loginScreen').classList.remove('active');
+    // --- VESTIAIRE ---
+    const KIT_COLORS = ['#0055ff', '#e60012', '#00a859', '#ffaa00', '#9900cc', '#00bcd4', '#ff66cc', '#ffd700', '#111111', '#ffffff'];
+    const ACCESSORIES = [
+      { id: 'band', label: 'BANDEAU' },
+      { id: 'cap', label: 'CASQUETTE' },
+      { id: 'shades', label: 'LUNETTES' },
+      { id: 'crown', label: 'COURONNE' },
+      { id: 'none', label: 'AUCUN' }
+    ];
+    let myLook = null;
+    let customizing = false;
+
+    function renderSwatches(containerId, key) {
+      const box = document.getElementById(containerId);
+      box.innerHTML = '';
+      KIT_COLORS.forEach(color => {
+        const b = document.createElement('button');
+        b.className = 'swatch' + (myLook[key] === color ? ' selected' : '');
+        b.style.background = color;
+        b.onclick = () => {
+          myLook[key] = color;
+          playFMNote(660, 0.05, 'square', 0.05);
+          renderCustomizer();
+        };
+        box.appendChild(b);
+      });
+    }
+
+    function renderCustomizer() {
+      renderSwatches('swJersey', 'jersey');
+      renderSwatches('swShorts', 'shorts');
+      renderSwatches('swBand', 'band');
+      const grid = document.getElementById('accGrid');
+      grid.innerHTML = '';
+      ACCESSORIES.forEach(acc => {
+        const b = document.createElement('button');
+        b.className = 'acc-btn' + (myLook.accessory === acc.id ? ' selected' : '');
+        b.textContent = acc.label;
+        b.onclick = () => {
+          myLook.accessory = acc.id;
+          playFMNote(660, 0.05, 'square', 0.05);
+          renderCustomizer();
+        };
+        grid.appendChild(b);
+      });
+      // La couronne est toujours dorée, et "aucun" n'a pas de couleur
+      document.getElementById('bandColorBlock').style.display =
+        (myLook.accessory === 'crown' || myLook.accessory === 'none') ? 'none' : 'block';
+    }
+
+    const previewCanvas = document.getElementById('previewCanvas');
+    const pctx = previewCanvas.getContext('2d');
+    let previewTick = 0;
+    function previewLoop() {
+      if (!customizing) return;
+      previewTick++;
+      const W = previewCanvas.width, H = previewCanvas.height;
+      pctx.fillStyle = '#0066dd';
+      pctx.fillRect(0, 0, W, H * 0.45);
+      pctx.fillStyle = '#b8292f';
+      pctx.fillRect(0, H * 0.45, W, H * 0.55);
+      pctx.fillStyle = 'rgba(255,255,255,0.45)';
+      pctx.fillRect(0, H * 0.45, W, 2);
+      pctx.save();
+      pctx.scale(3, 3);
+      // Coordonnées dans le repère agrandi x3 : 80 x 50
+      drawRunner16Bit(pctx, W / 6, 31, { name: '', speed: 3, palette: myLook, accessory: myLook.accessory }, previewTick, true);
+      pctx.restore();
+      requestAnimationFrame(previewLoop);
+    }
+
+    function goToStadium() {
+      if (!customizing) return;
+      customizing = false;
+      playFMNote(784, 0.12, 'square');
+      socket.emit('player_customize', {
+        jersey: myLook.jersey,
+        shorts: myLook.shorts,
+        band: myLook.band,
+        accessory: myLook.accessory
+      });
+      document.getElementById('customizeScreen').classList.remove('active');
       document.getElementById('raceScreen').classList.add('active');
       resizeCanvas();
+    }
+
+    socket.on('join_success', ({ player }) => {
+      myId = player.id;
+      myLook = { ...player.palette, accessory: player.accessory || 'band' };
+      customizing = true;
+      renderCustomizer();
+      document.getElementById('loginScreen').classList.remove('active');
+      document.getElementById('customizeScreen').classList.add('active');
+      requestAnimationFrame(previewLoop);
     });
 
     socket.on('admin_authenticated', (cfg) => {
@@ -393,6 +566,8 @@
     });
 
     socket.on('race_countdown', () => {
+      // Un joueur encore au vestiaire part au stade avec sa tenue du moment
+      if (customizing) goToStadium();
       document.getElementById('resultModal').classList.remove('show');
       let count = 3;
       countdownText = '3';
@@ -463,56 +638,90 @@
     }
     window.addEventListener('resize', resizeCanvas);
 
-    function drawRunner16Bit(x, y, player, frame, isMe) {
+    function drawAccessory(c, accessory, color, stride) {
+      switch (accessory) {
+        case 'cap':
+          c.fillStyle = color;
+          c.fillRect(-6, -22, 12, 5);
+          c.fillRect(5, -18, 6, 2);
+          c.fillStyle = 'rgba(0,0,0,0.3)';
+          c.fillRect(5, -17, 6, 1);
+          break;
+        case 'shades':
+          c.fillStyle = '#000';
+          c.fillRect(-2, -16, 9, 3);
+          c.fillStyle = color;
+          c.fillRect(0, -15, 3, 1);
+          c.fillRect(4, -15, 2, 1);
+          break;
+        case 'crown':
+          c.fillStyle = '#ffd700';
+          c.fillRect(-5, -23, 10, 3);
+          c.fillRect(-5, -26, 2, 3);
+          c.fillRect(-1, -27, 2, 4);
+          c.fillRect(3, -26, 2, 3);
+          c.fillStyle = '#e60012';
+          c.fillRect(-1, -22, 2, 1);
+          break;
+        case 'none':
+          break;
+        default: // bandeau
+          c.fillStyle = color;
+          c.fillRect(-6, -17, 11, 3);
+          c.fillRect(-12 - Math.abs(stride) * 3, -17, 6, 2);
+      }
+    }
+
+    function drawRunner16Bit(c, x, y, player, frame, isMe) {
       const p = player.palette || { skin: '#ffcc99', jersey: '#0055ff', shorts: '#fff', band: '#ff0000' };
       const stride = player.speed > 0.5 ? Math.sin(frame * 0.45) : 0;
       const bounce = Math.abs(stride) * 3;
 
-      ctx.save();
-      ctx.translate(Math.round(x), Math.round(y - bounce));
+      c.save();
+      c.translate(Math.round(x), Math.round(y - bounce));
 
-      ctx.fillStyle = 'rgba(0,0,0,0.45)';
-      ctx.fillRect(-10, 12 + bounce, 20, 4);
+      c.fillStyle = 'rgba(0,0,0,0.45)';
+      c.fillRect(-10, 12 + bounce, 20, 4);
 
       if (player.speed > 7) {
-        ctx.fillStyle = isMe ? 'rgba(255, 215, 0, 0.35)' : 'rgba(0, 229, 255, 0.25)';
-        ctx.fillRect(-26, -12, 18, 22);
-        ctx.fillRect(-36, -6, 12, 12);
+        c.fillStyle = isMe ? 'rgba(255, 215, 0, 0.35)' : 'rgba(0, 229, 255, 0.25)';
+        c.fillRect(-26, -12, 18, 22);
+        c.fillRect(-36, -6, 12, 12);
       }
 
-      ctx.fillStyle = p.skin;
-      ctx.fillRect(-5 + stride * 6, 4, 4, 9);
-      ctx.fillRect(1 - stride * 6, 4, 4, 9);
-      ctx.fillStyle = '#e60012';
-      ctx.fillRect(-6 + stride * 6, 10, 6, 4);
-      ctx.fillRect(0 - stride * 6, 10, 6, 4);
+      c.fillStyle = p.skin;
+      c.fillRect(-5 + stride * 6, 4, 4, 9);
+      c.fillRect(1 - stride * 6, 4, 4, 9);
+      c.fillStyle = '#e60012';
+      c.fillRect(-6 + stride * 6, 10, 6, 4);
+      c.fillRect(0 - stride * 6, 10, 6, 4);
 
-      ctx.fillStyle = p.shorts;
-      ctx.fillRect(-6, 0, 12, 5);
+      c.fillStyle = p.shorts;
+      c.fillRect(-6, 0, 12, 5);
 
-      ctx.fillStyle = p.jersey;
-      ctx.fillRect(-6, -9, 12, 9);
+      c.fillStyle = p.jersey;
+      c.fillRect(-6, -9, 12, 9);
 
-      ctx.fillStyle = p.skin;
-      ctx.fillRect(-8 - stride * 5, -7, 4, 7);
-      ctx.fillRect(4 + stride * 5, -7, 4, 7);
+      c.fillStyle = p.skin;
+      c.fillRect(-8 - stride * 5, -7, 4, 7);
+      c.fillRect(4 + stride * 5, -7, 4, 7);
 
-      ctx.fillStyle = p.skin;
-      ctx.fillRect(-5, -18, 10, 9);
-      ctx.fillStyle = '#1a1100';
-      ctx.fillRect(-6, -20, 11, 4);
-      ctx.fillStyle = p.band;
-      ctx.fillRect(-6, -17, 11, 3);
-      ctx.fillRect(-12 - Math.abs(stride)*3, -17, 6, 2);
+      c.fillStyle = p.skin;
+      c.fillRect(-5, -18, 10, 9);
+      c.fillStyle = '#1a1100';
+      c.fillRect(-6, -20, 11, 4);
+      drawAccessory(c, player.accessory || 'band', p.band, stride);
 
-      ctx.font = isMe ? 'bold 9px "Press Start 2P"' : '7px "Press Start 2P"';
-      ctx.textAlign = 'center';
-      ctx.fillStyle = '#000';
-      ctx.fillText(player.name, 1, -25);
-      ctx.fillStyle = isMe ? '#ffcc00' : '#ffffff';
-      ctx.fillText(player.name, 0, -26);
+      if (player.name) {
+        c.font = isMe ? 'bold 9px "Press Start 2P"' : '7px "Press Start 2P"';
+        c.textAlign = 'center';
+        c.fillStyle = '#000';
+        c.fillText(player.name, 1, -29);
+        c.fillStyle = isMe ? '#ffcc00' : '#ffffff';
+        c.fillText(player.name, 0, -30);
+      }
 
-      ctx.restore();
+      c.restore();
     }
 
     let animTick = 0;
@@ -619,8 +828,8 @@
       gameState.players.forEach((p, index) => {
         const rx = startScreenX + p.distance * pixelsPerMeter;
         const slot = totalPlayers <= 1 ? 0.5 : index / (totalPlayers - 1);
-        const ry = trackTop + 26 + slot * (trackH - 42);
-        drawRunner16Bit(rx, ry, p, animTick, p.id === myId);
+        const ry = trackTop + 30 + slot * (trackH - 46);
+        drawRunner16Bit(ctx, rx, ry, p, animTick, p.id === myId);
       });
 
       if (countdownText) {
