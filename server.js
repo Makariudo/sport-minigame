@@ -16,9 +16,9 @@ let gameConfig = {
   roomCode: '2026',
   adminPin: '4444',
   distanceGoal: 100,
-  // Lien de la présentation AhaSlides vers laquelle renvoyer les joueurs en fin de course
-  // (ex. https://ahaslides.com/ABCD). Variable d'environnement AHASLIDES_URL sur Render.
-  ahaslidesUrl: /^https:\/\//.test(process.env.AHASLIDES_URL || '') ? process.env.AHASLIDES_URL : ''
+  // Lien de la présentation AhaSlides vers laquelle renvoyer les joueurs en fin de course.
+  // La variable d'environnement AHASLIDES_URL (sur Render) remplace ce lien si elle est définie.
+  ahaslidesUrl: /^https:\/\//.test(process.env.AHASLIDES_URL || '') ? process.env.AHASLIDES_URL : 'https://ahaslides.com/1VCYS'
 };
 
 let raceState = {
